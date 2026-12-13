@@ -6,6 +6,7 @@ import {
   parseDevice,
   signalRejectionReason,
 } from './visitor-classification.mjs';
+import { isPostHogProxyPath, proxyPostHog } from './posthog-proxy.mjs';
 
 // Cloudflare Pages middleware. Runs on every request before the static
 // asset is served. Two independent streams:
@@ -47,6 +48,10 @@ export async function onRequest(context) {
   if (url.hostname === 'www.charliexue.com') {
     url.hostname = 'charliexue.com';
     return Response.redirect(url.toString(), 301);
+  }
+
+  if (isPostHogProxyPath(url.pathname)) {
+    return proxyPostHog(request, url, waitUntil);
   }
 
   // Behavioral beacon from the page's JS (see handleBeacon). Drives the

@@ -3,6 +3,18 @@ import { createCommandSuggestions } from './components/command-suggestions.js';
 import { createPhotoViewer, thumbSrcFor } from './components/photo-viewer.js';
 import { escapeHtml, setOverlayTitle } from './components/dom.js';
 import {
+  initAnalytics,
+  trackAutocomplete,
+  trackCommand,
+  trackContentClose,
+  trackContentOpen,
+  trackEmailCopy,
+  trackOutboundLink,
+  trackPhotoOpen,
+  trackPhotoView,
+  trackThemeChange,
+} from './components/analytics.js';
+import {
   PROJECTS,
   TRAVELS,
   ABOUT,
@@ -145,7 +157,10 @@ const ui = {
       input: this.input,
       anchor: this.box,
       scroller: document.getElementById('scrollarea'),
-      onChoose: (command) => this.submitCommand(command),
+      onChoose: (command) => {
+        trackAutocomplete({ command, method: 'click' });
+        this.submitCommand(command, 'autocomplete');
+      },
     });
     this.input.addEventListener('input', () => {
       // A long output leaves the prompt below the fold; typing brings the
@@ -189,17 +204,25 @@ const ui = {
         const name = readerLink.getAttribute(adapter.dataAttr);
         e.preventDefault();
         const trigger = document.activeElement === this.input && !e.detail ? this.input : readerLink;
-        tryOpenReader(adapter, name, { trigger, pointerOpen: e.detail > 0 });
+        const entryMethod = readerLink.closest('#reader-side')
+          ? 'sidebar'
+          : readerLink.id === 'reader-prev' || readerLink.id === 'reader-next'
+            ? 'prev_next'
+            : e.detail === 0
+              ? 'keyboard_list'
+              : 'click';
+        tryOpenReader(adapter, name, { trigger, pointerOpen: e.detail > 0, entryMethod });
         return;
       }
       const themer = e.target.closest('a[data-theme]');
       if (themer) {
         e.preventDefault();
-        this.run('/theme ' + themer.dataset.theme);
+        this.run('/theme ' + themer.dataset.theme, e.detail === 0 ? 'keyboard_list' : 'click');
         return;
       }
       const copier = e.target.closest('[data-copy]');
       if (copier) {
+        const copyLocation = copier.closest('#home') ? 'home' : 'contact_command';
         navigator.clipboard.writeText(copier.dataset.copy).then(
           () => {
             copier.textContent = 'copied';
@@ -210,15 +233,43 @@ const ui = {
               copier.classList.remove('copied');
             }, 1200);
             this.announce('Email copied.');
+            trackEmailCopy({ value: copier.dataset.copy, success: true, location: copyLocation });
           },
-          () => this.announce('Copy failed. Select the email to copy it.')
+          () => {
+            this.announce('Copy failed. Select the email to copy it.');
+            trackEmailCopy({ value: copier.dataset.copy, success: false, location: copyLocation });
+          }
         );
         return;
       }
       const runner = e.target.closest('a[data-run]');
       if (runner && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
         e.preventDefault();
-        this.run(runner.dataset.run);
+        this.run(runner.dataset.run, 'click');
+        return;
+      }
+      const externalLink = e.target.closest('a[href]');
+      if (externalLink) {
+        try {
+          const parsed = new URL(externalLink.href, location.href);
+          if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.host !== location.host) {
+            const linkLocation = externalLink.closest('#home')
+              ? 'home'
+              : externalLink.closest('#reader-side')
+                ? 'reader_sidebar'
+                : externalLink.closest('#reader-body')
+                  ? 'reader_body'
+                  : 'command_output';
+            trackOutboundLink({
+              href: parsed.href,
+              host: parsed.host,
+              label: (externalLink.textContent || '').trim(),
+              location: linkLocation,
+              contentKind: _currentReader?.adapter.kind || null,
+              contentName: _currentReader?.name || null,
+            });
+          }
+        } catch {}
       }
     });
     document.addEventListener('keydown', (e) => {
@@ -236,7 +287,7 @@ const ui = {
       this.showRoute(readerIndex(adapter.kind));
       const trigger = Array.from(this.route.querySelectorAll(`a[${adapter.dataAttr}]`))
         .find(link => link.getAttribute(adapter.dataAttr) === entryName);
-      tryOpenReader(adapter, entryName, { trigger, historyMode: 'deep' });
+      tryOpenReader(adapter, entryName, { trigger, historyMode: 'deep', entryMethod: 'deep_link' });
     } else if (command) {
       this.showRoute(command);
     } else {
@@ -318,10 +369,10 @@ const ui = {
     }
     this.suggestions.show(matches);
   },
-  submitCommand(value) {
+  submitCommand(value, source = 'typed') {
     this.input.value = '';
     this.suggestions.close();
-    this.run(value);
+    this.run(value, source);
   },
   onKey(e) {
     // Only the topmost overlay handles keys while a reader is open.
@@ -368,6 +419,7 @@ const ui = {
       } else this.input.value = this.history[this.histIdx];
     } else if (e.key === 'Tab' && acOpen && !e.shiftKey && this.input.value.trim() !== selected) {
       e.preventDefault();
+      trackAutocomplete({ command: selected, method: 'tab' });
       this.input.value = selected + ' ';
       this.updateAutocomplete();
     } else if (e.key === 'Enter') {
@@ -376,7 +428,12 @@ const ui = {
         activateActiveList();
         return;
       }
-      this.submitCommand(acOpen ? selected : this.input.value);
+      if (acOpen) {
+        trackAutocomplete({ command: selected, method: 'enter' });
+        this.submitCommand(selected, 'autocomplete');
+      } else {
+        this.submitCommand(this.input.value, 'typed');
+      }
     } else if (e.key === 'Escape') {
       e.preventDefault();
       if (acOpen) {
@@ -412,7 +469,7 @@ const ui = {
     this.home.innerHTML = `<section class="home-intro" aria-label="About Charlie">${paragraphs}</section><section class="home-contact" aria-label="Contact">${HOME_CONTACT}</section><nav class="home-links" aria-label="Explore">${links}</nav>`;
     smartenTextNodes(this.home.querySelector('.home-intro'));
   },
-  run(raw) {
+  run(raw, source = 'typed') {
     const cmd = (raw || '').trim();
     if (!cmd) return;
     this.announce('');
@@ -433,12 +490,27 @@ const ui = {
 
     const handler = commandHandlers[name];
     if (handler) {
+      trackCommand({
+        command: name,
+        args: args.join(' '),
+        rawInput: cmd,
+        source,
+        recognized: true,
+      });
       const summary = handler(this, args);
       if (summary) this.announce(summary);
       return;
     }
 
     const suggestion = closestCommand(name);
+    trackCommand({
+      command: name,
+      args: args.join(' '),
+      rawInput: cmd,
+      source,
+      recognized: false,
+      suggestion,
+    });
     this.announce(suggestion ? `${name}: command not found. Did you mean ${suggestion}?` : `${name}: command not found. Try /help.`);
     if (suggestion) {
       this.block(
@@ -673,6 +745,28 @@ async function loadProjectMd(name) {
 // `adapter` is one of projectReader / travelReader (defined below).
 let _currentReader = null;
 let _readerReturnFocus = null;
+let _readerSession = null;
+
+function updateReaderScrollDepth() {
+  if (!_readerSession) return;
+  const scroller = document.getElementById('reader-body')?.parentElement;
+  if (!scroller || !scroller.scrollHeight) return;
+  const pct = ((scroller.scrollTop + scroller.clientHeight) / scroller.scrollHeight) * 100;
+  if (pct > _readerSession.maxScrollPct) _readerSession.maxScrollPct = Math.min(100, pct);
+}
+
+function finishReaderSession(closeMethod) {
+  if (!_readerSession) return;
+  updateReaderScrollDepth();
+  trackContentClose({
+    kind: _readerSession.kind,
+    name: _readerSession.name,
+    durationMs: performance.now() - _readerSession.openedAt,
+    maxScrollPct: _readerSession.maxScrollPct,
+    closeMethod,
+  });
+  _readerSession = null;
+}
 
 // Browser-history integration for the reader modal.
 // Each reader open pushes a history entry so the browser back button closes
@@ -767,6 +861,13 @@ function attachProjectPhotoHandlers(projectName) {
 // Project-flavored photoviewer open. Same overlay as the travel viewer; we
 // pass it the project figures and label it with the project name.
 function openProjectPhotoViewer(photos, idx, projectName, trigger) {
+  trackPhotoOpen({
+    kind: 'projects',
+    name: projectName,
+    startIndex: idx,
+    totalPhotos: photos.length,
+    trigger: 'screenshot',
+  });
   photoViewer.open({ photos, idx, kind: 'projects', name: projectName, trigger });
 }
 
@@ -802,7 +903,7 @@ function tryOpenReader(adapter, name, options) {
   });
 }
 
-async function openReader(adapter, name, { trigger, pointerOpen = false, historyMode = 'push' } = {}) {
+async function openReader(adapter, name, { trigger, pointerOpen = false, historyMode = 'push', entryMethod = 'click' } = {}) {
   const request = ++readerRequest;
   const returnFocus = trigger || document.activeElement;
   document.getElementById('reader-error').textContent = '';
@@ -854,6 +955,7 @@ async function openReader(adapter, name, { trigger, pointerOpen = false, history
     link.setAttribute('aria-label', `${direction}: ${sibling.name}`);
   }
 
+  if (_readerSession) finishReaderSession('sibling_nav');
   _currentReader = { adapter, name };
   // Tell the server which entry was opened — client-side routing means this
   // open fires no other request it can see.
@@ -868,6 +970,15 @@ async function openReader(adapter, name, { trigger, pointerOpen = false, history
   reader.hidden = false;
   document.body.style.overflow = 'hidden';
   document.getElementById('reader-body').parentElement.scrollTop = 0;
+  _readerSession = { kind: adapter.kind, name, openedAt: performance.now(), maxScrollPct: 0 };
+  updateReaderScrollDepth();
+  trackContentOpen({
+    kind: adapter.kind,
+    name,
+    entryMethod,
+    index: idx + 1,
+    total: list.length,
+  });
   if (opening || !reader.contains(document.activeElement)) {
     document.getElementById('reader-close').focus({ preventScroll: true });
   }
@@ -1001,13 +1112,14 @@ function navigateReader(delta) {
   const idx = list.findIndex((e) => e.name === name);
   if (idx < 0) return;
   const target = list[(idx + delta + list.length) % list.length];
-  tryOpenReader(adapter, target.name);
+  tryOpenReader(adapter, target.name, { entryMethod: 'prev_next' });
 }
 
-function closeReader({ fromHistory = false } = {}) {
+function closeReader({ fromHistory = false, closeMethod = 'button' } = {}) {
   ++readerRequest;
   const reader = document.getElementById('reader');
   if (!reader || reader.hidden) return;
+  finishReaderSession(fromHistory ? 'history' : closeMethod);
   photoViewer.close();
   reader.hidden = true;
   document.getElementById('scrollarea').inert = false;
@@ -1026,12 +1138,18 @@ function closeReader({ fromHistory = false } = {}) {
 
 window.addEventListener('popstate', () => {
   if (!history.state?.reader) {
-    closeReader({ fromHistory: true });
+    closeReader({ fromHistory: true, closeMethod: 'history' });
     return;
   }
   const { kind, name } = history.state;
-  tryOpenReader(kind === 'project' ? projectReader : travelReader, name, { historyMode: 'pop' });
+  tryOpenReader(kind === 'project' ? projectReader : travelReader, name, {
+    historyMode: 'pop',
+    entryMethod: 'history',
+  });
 });
+
+window.addEventListener('pagehide', () => finishReaderSession('pagehide'));
+document.getElementById('reader-body')?.parentElement?.addEventListener('scroll', updateReaderScrollDepth, { passive: true });
 
 const photoViewer = createPhotoViewer({
   root: document.getElementById('photoviewer'),
@@ -1039,12 +1157,20 @@ const photoViewer = createPhotoViewer({
   reducedMotion: REDUCE_MOTION,
   keepTabInOverlay,
   shouldThrottleArrowNav,
+  onPhotoView: trackPhotoView,
 });
 
-function openPhotoViewer(travelName, startIdx = 0, trigger = document.activeElement) {
+function openPhotoViewer(travelName, startIdx = 0, trigger = document.activeElement, triggerSource = 'button') {
   const fm = _travelFmCache.get(travelName);
   if (!fm || !fm.photos || !fm.photos.length) return;
   const idx = Math.min(Math.max(0, startIdx | 0), fm.photos.length - 1);
+  trackPhotoOpen({
+    kind: 'travels',
+    name: travelName,
+    startIndex: idx,
+    totalPhotos: fm.photos.length,
+    trigger: triggerSource,
+  });
   photoViewer.open({ photos: fm.photos, idx, kind: 'travels', name: travelName, when: fm.when || '', trigger });
 }
 function keepTabInOverlay(event, overlay) {
@@ -1139,7 +1265,7 @@ document.addEventListener('keydown', (e) => {
   keepTabInOverlay(e, reader);
   if (e.key === 'Escape') {
     e.preventDefault();
-    closeReader();
+    closeReader({ closeMethod: 'escape' });
   }
   if (e.key === 'ArrowLeft') {
     e.preventDefault();
@@ -1166,7 +1292,7 @@ document.addEventListener('keydown', (e) => {
     const trigger = document.querySelector('#reader-body .trav-photos-btn');
     if (trigger) {
       e.preventDefault();
-      trigger.click();
+      openPhotoViewer(trigger.dataset.travPhotos, 0, trigger, 'keyboard');
     }
     return;
   }
@@ -1184,18 +1310,24 @@ document.addEventListener('keydown', (e) => {
   }
 });
 document.addEventListener('click', (e) => {
-  if (e.target.matches('#reader > .reader-backdrop')) closeReader();
+  if (e.target.matches('#reader > .reader-backdrop')) closeReader({ closeMethod: 'backdrop' });
   if (e.target.id === 'reader-close' || e.target.closest?.('#reader-close')) {
     e.preventDefault();
-    closeReader();
+    closeReader({ closeMethod: 'button' });
   }
   const photoBtn = e.target.closest('[data-trav-photos]');
   if (photoBtn) {
     e.preventDefault();
     const startIdx = parseInt(photoBtn.dataset.idx, 10);
-    const trigger = photoBtn.tabIndex < 0
+    const isThumb = photoBtn.tabIndex < 0;
+    const trigger = isThumb
       ? photoBtn.closest('.trav-photos').querySelector('.trav-photos-btn') : photoBtn;
-    openPhotoViewer(photoBtn.dataset.travPhotos, Number.isFinite(startIdx) ? startIdx : 0, trigger);
+    openPhotoViewer(
+      photoBtn.dataset.travPhotos,
+      Number.isFinite(startIdx) ? startIdx : 0,
+      trigger,
+      isThumb ? 'thumb' : 'button'
+    );
   }
 
 });
@@ -1309,7 +1441,7 @@ const commandHandlers = {
       );
       return;
     }
-    tryOpenReader(travelReader, target);
+    tryOpenReader(travelReader, target, { entryMethod: 'command' });
   },
   open(ui, args) {
     const p = PROJECTS.find((x) => x.name === args[0]);
@@ -1323,7 +1455,7 @@ const commandHandlers = {
       );
       return;
     }
-    tryOpenReader(projectReader, p.name);
+    tryOpenReader(projectReader, p.name, { entryMethod: 'command' });
   },
   theme(ui, args) {
     if (args.length === 0) {
@@ -1337,12 +1469,17 @@ const commandHandlers = {
       );
       return;
     }
+    const fromTheme = document.body.dataset.theme || THEMES[0].name;
     applyTheme(t);
+    if (fromTheme !== t.name) {
+      trackThemeChange({ fromTheme, toTheme: t.name });
+    }
     ui.block(
       `<span class="muted">theme:</span> <span class="key">${t.name}</span>`
     );
   },
 };
 
+initAnalytics({ theme: document.body.dataset.theme || THEMES[0].name });
 ui.init();
 beacon({ e: 'load' });

@@ -13,14 +13,14 @@ export function thumbSrcFor(src) {
 }
 
 // The same gallery is used for project screenshots and travel photos.
-export function createPhotoViewer({ root, reader, reducedMotion, keepTabInOverlay, shouldThrottleArrowNav }) {
+export function createPhotoViewer({ root, reader, reducedMotion, keepTabInOverlay, shouldThrottleArrowNav, onPhotoView }) {
   let _photoState = null;
   let _photoReturnFocus = null;
   const REDUCE_MOTION = reducedMotion;
 
   function open({ photos, idx, kind, name, when = '', trigger }) {
     if (!photos.length) return;
-    _photoState = { photos, idx, when };
+    _photoState = { photos, idx, kind, name, when };
     _photoReturnFocus = trigger;
     setOverlayTitle('photoviewer-cmd', kind, name);
     reader.inert = true;
@@ -59,8 +59,17 @@ export function createPhotoViewer({ root, reader, reducedMotion, keepTabInOverla
 
   function renderPhoto() {
     if (!_photoState) return;
-    const { photos, idx, when } = _photoState;
+    const { photos, idx, kind, name, when } = _photoState;
     const p = photos[idx];
+    if (typeof onPhotoView === 'function') {
+      onPhotoView({
+        kind,
+        name,
+        index: idx,
+        totalPhotos: photos.length,
+        caption: p.caption || '',
+      });
+    }
     const img = document.getElementById('photoviewer-img');
     const dims = _photoDims.get(p.src);
     if (dims) {
