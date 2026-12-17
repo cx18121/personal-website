@@ -135,7 +135,6 @@ export const COMMANDS = [
   { cmd: '/about', desc: 'a bit about me' },
   { cmd: '/contact', desc: 'where to reach me' },
   { cmd: '/theme', desc: 'change the color scheme' },
-  { cmd: '/clear', desc: 'clear terminal output' },
   { cmd: '/help', desc: 'list commands' },
 ];
 
