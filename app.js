@@ -35,6 +35,7 @@ import {
 } from './data.js';
 
 const REDUCE_MOTION = matchMedia('(prefers-reduced-motion: reduce)');
+const COARSE_POINTER = matchMedia('(pointer: coarse)');
 // Scroll behavior for JS-driven scrolls; CSS scroll-behavior doesn't
 // reach scrollTo()/scrollIntoView() options.
 function scrollBehavior() {
@@ -209,8 +210,7 @@ const ui = {
       'a, input, textarea, button, .autocomplete, [data-open], [data-toggle-project], [data-travels], .reader, .photoviewer';
     let pendingRefocus = false;
     document.body.addEventListener('mousedown', (e) => {
-      if (matchMedia('(pointer: coarse)').matches) return;
-      if (e.button !== 0 || e.target.closest(passthrough)) return;
+      if (COARSE_POINTER.matches || e.button !== 0 || e.target.closest(passthrough)) return;
       pendingRefocus = true;
       if (document.activeElement === this.input) this.box.classList.add('selecting');
     });
@@ -219,7 +219,7 @@ const ui = {
       if (!pendingRefocus) return;
       pendingRefocus = false;
       if (e.target.closest?.(passthrough)) return;
-      if (getSelection().isCollapsed) this.input.focus();
+      if (getSelection().isCollapsed) this.focusPrompt();
     });
     document.addEventListener('touchstart', (e) => {
       if (document.activeElement !== this.input) return;
@@ -384,25 +384,17 @@ const ui = {
       this.showRoute(command);
     } else {
       this.landing();
-      if (!matchMedia('(pointer: coarse)').matches) this.input.focus({ preventScroll: true });
+      this.focusPrompt({ preventScroll: true });
     }
     document.documentElement.dataset.ready = '';
-    // Tab-away blurs the input; nothing refocuses on return, so all the
-    // keydown handlers (incl. list nav) silently die. Reclaim focus on
-    // window-focus and visibility-restore. Coarse-pointer devices opt out
-    // to avoid yanking the soft keyboard up on mobile tab-switch.
-    if (!matchMedia('(pointer: coarse)').matches) {
-      const refocus = () => {
-        if (document.visibilityState !== 'visible') return;
-        // Skip if user is interacting with another focusable element
-        // (the reader, photoviewer, or any link/button).
-        const ae = document.activeElement;
-        if (ae && ae !== document.body && ae !== this.input) return;
-        if (ae === this.input || !this.route.firstElementChild) this.input.focus({ preventScroll: true });
-      };
-      window.addEventListener('focus', refocus);
-      document.addEventListener('visibilitychange', refocus);
-    }
+    const refocus = () => {
+      if (document.visibilityState !== 'visible') return;
+      const ae = document.activeElement;
+      if (ae && ae !== document.body && ae !== this.input) return;
+      if (ae === this.input || !this.route.firstElementChild) this.focusPrompt({ preventScroll: true });
+    };
+    window.addEventListener('focus', refocus);
+    document.addEventListener('visibilitychange', refocus);
     // Pull marked.js in the background so the first reader open renders on
     // the next frame instead of waiting on a script load.
     if (typeof requestIdleCallback === 'function') requestIdleCallback(loadMarked);
@@ -462,10 +454,13 @@ const ui = {
     }
     this.suggestions.show(matches);
   },
+  focusPrompt(options) {
+    if (!COARSE_POINTER.matches) this.input.focus(options);
+  },
   submitCommand(value, source = 'typed') {
     this.input.value = '';
     this.suggestions.close();
-    if (matchMedia('(pointer: coarse)').matches) this.input.blur();
+    if (COARSE_POINTER.matches) this.input.blur();
     this.run(value, source);
   },
   onKey(e) {
@@ -1154,9 +1149,8 @@ function closeReader({ fromHistory = false, closeMethod = 'button' } = {}) {
   const target = _readerReturnFocus?.isConnected && _readerReturnFocus !== document.body
     ? _readerReturnFocus : (ui.route.firstElementChild || ui.input);
   _readerReturnFocus = null;
-  if (!(target === ui.input && matchMedia('(pointer: coarse)').matches)) {
-    target?.focus({ preventScroll: true });
-  }
+  if (target === ui.input) ui.focusPrompt({ preventScroll: true });
+  else target?.focus({ preventScroll: true });
   if (!fromHistory && history.state?.reader) {
     const { pushed, kind } = history.state;
     if (pushed) history.back();
