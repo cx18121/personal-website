@@ -29,7 +29,7 @@ import {
   CONTACT,
   COMMANDS,
   THEMES,
-} from './data.js?v=2';
+} from './data.js?v=3';
 
 const REDUCE_MOTION = matchMedia('(prefers-reduced-motion: reduce)');
 // Scroll behavior for JS-driven scrolls; CSS scroll-behavior doesn't
@@ -253,7 +253,13 @@ const ui = {
       const themer = e.target.closest('a[data-theme]');
       if (themer) {
         e.preventDefault();
-        this.run('/theme ' + themer.dataset.theme, e.detail === 0 ? 'keyboard_list' : 'click');
+        const t = THEMES.find((x) => x.name === themer.dataset.theme);
+        if (t) {
+          const fromTheme = document.body.dataset.theme || THEMES[0].name;
+          applyTheme(t);
+          if (fromTheme !== t.name) trackThemeChange({ fromTheme, toTheme: t.name });
+          this.announce(`Theme set to ${t.name}.`);
+        }
         return;
       }
       const copier = e.target.closest('[data-copy]');
