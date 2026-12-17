@@ -1154,7 +1154,9 @@ function closeReader({ fromHistory = false, closeMethod = 'button' } = {}) {
   const target = _readerReturnFocus?.isConnected && _readerReturnFocus !== document.body
     ? _readerReturnFocus : (ui.route.firstElementChild || ui.input);
   _readerReturnFocus = null;
-  target?.focus({ preventScroll: true });
+  if (!(target === ui.input && matchMedia('(pointer: coarse)').matches)) {
+    target?.focus({ preventScroll: true });
+  }
   if (!fromHistory && history.state?.reader) {
     const { pushed, kind } = history.state;
     if (pushed) history.back();
