@@ -14,6 +14,7 @@ const HOSTING_ORG = /1337 services|hostroyale|racknerd|aventice|subnet digital|u
 const STATIC_ROUTES = new Set([
   '/about',
   '/projects',
+  '/writing',
   '/contact',
   '/travels',
   '/theme',

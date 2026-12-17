@@ -1,4 +1,11 @@
-import { terminalRow } from './components/terminal-list.js';
+import {
+  terminalRow,
+  renderProjectList,
+  renderProjectInline,
+  renderProjectLinks,
+  toggleProjectItem,
+  renderWritingList,
+} from './components/terminal-list.js';
 import { createCommandSuggestions } from './components/command-suggestions.js';
 import { createPhotoViewer, thumbSrcFor } from './components/photo-viewer.js';
 import { escapeHtml, setOverlayTitle } from './components/dom.js';
@@ -16,10 +23,10 @@ import {
 } from './components/analytics.js';
 import {
   PROJECTS,
+  WRITING,
   TRAVELS,
   ABOUT,
   CONTACT,
-  HOME_CONTACT,
   COMMANDS,
   THEMES,
 } from './data.js';
@@ -102,7 +109,7 @@ function applyTheme(t) {
 // for every unknown path (see /_redirects) and we dispatch the matching
 // command on init.
 const STATIC_ROUTES = new Set([
-  '/about', '/projects', '/contact', '/travels', '/theme', '/help',
+  '/about', '/projects', '/writing', '/contact', '/travels', '/theme', '/help',
 ]);
 function pathToCommand(pathname) {
   const p = pathname.length > 1 && pathname.endsWith('/')
@@ -182,7 +189,7 @@ const ui = {
     // output still works. `selecting` holds the prompt's focused look
     // through the drag so the border doesn't flash.
     const passthrough =
-      'a, input, textarea, button, .autocomplete, [data-open], [data-travels], .reader, .photoviewer';
+      'a, input, textarea, button, .autocomplete, [data-open], [data-toggle-project], [data-travels], .reader, .photoviewer';
     let pendingRefocus = false;
     document.body.addEventListener('mousedown', (e) => {
       if (e.button !== 0 || e.target.closest(passthrough)) return;
@@ -197,6 +204,37 @@ const ui = {
       if (getSelection().isCollapsed) this.input.focus();
     });
     document.body.addEventListener('click', (e) => {
+      const expandBtn = e.target.closest('[data-expand-projects]');
+      if (expandBtn) {
+        e.preventDefault();
+        const block = expandBtn.closest('.block');
+        const expanded = expandBtn.dataset.expanded === 'true';
+        const listWrap = block.querySelector('.proj-list-wrap');
+        if (listWrap) {
+          if (expanded) {
+            listWrap.querySelectorAll('.proj-item[data-extra]').forEach((el) => el.remove());
+          } else {
+            const extra = PROJECTS.filter((p) => !p.featured);
+            const tmp = document.createElement('div');
+            tmp.innerHTML = renderProjectList(extra, { getWriteupHref: (n) => readerPath('project', n) });
+            [...tmp.children].forEach((el) => {
+              el.setAttribute('data-extra', '');
+              listWrap.appendChild(el);
+            });
+          }
+        }
+        expandBtn.dataset.expanded = String(!expanded);
+        expandBtn.textContent = expanded ? 'all projects' : 'show less';
+        attachListNav([...block.querySelectorAll('.proj-row')]);
+        return;
+      }
+      const projectToggle = e.target.closest('[data-toggle-project]');
+      if (projectToggle) {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        toggleProjectItem(projectToggle.closest('.proj-item'));
+        return;
+      }
       const readerLink = e.target.closest('a[data-open], a[data-travels]');
       if (readerLink) {
         if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -204,13 +242,7 @@ const ui = {
         const name = readerLink.getAttribute(adapter.dataAttr);
         e.preventDefault();
         const trigger = document.activeElement === this.input && !e.detail ? this.input : readerLink;
-        const entryMethod = readerLink.closest('#reader-side')
-          ? 'sidebar'
-          : readerLink.id === 'reader-prev' || readerLink.id === 'reader-next'
-            ? 'prev_next'
-            : e.detail === 0
-              ? 'keyboard_list'
-              : 'click';
+        const entryMethod = e.detail === 0 ? 'keyboard_list' : 'click';
         tryOpenReader(adapter, name, { trigger, pointerOpen: e.detail > 0, entryMethod });
         return;
       }
@@ -222,7 +254,7 @@ const ui = {
       }
       const copier = e.target.closest('[data-copy]');
       if (copier) {
-        const copyLocation = copier.closest('#home') ? 'home' : 'contact_command';
+        const copyLocation = copier.closest('#home, .topline') ? 'home' : 'contact_command';
         navigator.clipboard.writeText(copier.dataset.copy).then(
           () => {
             copier.textContent = 'copied';
@@ -253,26 +285,37 @@ const ui = {
         try {
           const parsed = new URL(externalLink.href, location.href);
           if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.host !== location.host) {
-            const linkLocation = externalLink.closest('#home')
-              ? 'home'
-              : externalLink.closest('#reader-side')
-                ? 'reader_sidebar'
-                : externalLink.closest('#reader-body')
-                  ? 'reader_body'
-                  : 'command_output';
+            const projItem = externalLink.closest('.proj-item');
+            const linkLocation = externalLink.closest('.topline')
+              ? 'header'
+              : externalLink.closest('#home')
+                ? 'home'
+                : externalLink.closest('#reader-intro')
+                  ? 'reader_header'
+                  : externalLink.closest('#reader-body')
+                    ? 'reader_body'
+                    : 'command_output';
             trackOutboundLink({
               href: parsed.href,
               host: parsed.host,
               label: (externalLink.textContent || '').trim(),
               location: linkLocation,
-              contentKind: _currentReader?.adapter.kind || null,
-              contentName: _currentReader?.name || null,
+              contentKind: _currentReader?.adapter.kind || (projItem ? 'project' : null),
+              contentName: _currentReader?.name || projItem?.dataset.project || null,
             });
           }
         } catch {}
       }
     });
     document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.getElementById('reader').hidden && document.getElementById('photoviewer').hidden) {
+        const openItem = document.querySelector('.proj-item.is-open');
+        if (openItem) {
+          e.preventDefault();
+          toggleProjectItem(openItem);
+          return;
+        }
+      }
       if (e.key !== '/' || document.getElementById('scrollarea').inert) return;
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -285,9 +328,15 @@ const ui = {
     const adapter = entryName ? (command === '/open' ? projectReader : travelReader) : null;
     if (adapter) {
       this.showRoute(readerIndex(adapter.kind));
-      const trigger = Array.from(this.route.querySelectorAll(`a[${adapter.dataAttr}]`))
-        .find(link => link.getAttribute(adapter.dataAttr) === entryName);
-      tryOpenReader(adapter, entryName, { trigger, historyMode: 'deep', entryMethod: 'deep_link' });
+      const projectEntry = adapter === projectReader ? PROJECTS.find((p) => p.name === entryName) : null;
+      if (projectEntry && !projectEntry.writeup) {
+        const item = this.route.querySelector(`.proj-item[data-project="${CSS.escape(entryName)}"]`);
+        if (item) toggleProjectItem(item);
+      } else {
+        const trigger = Array.from(this.route.querySelectorAll(`a[${adapter.dataAttr}]`))
+          .find(link => link.getAttribute(adapter.dataAttr) === entryName);
+        tryOpenReader(adapter, entryName, { trigger, historyMode: 'deep', entryMethod: 'deep_link' });
+      }
     } else if (command) {
       this.showRoute(command);
     } else {
@@ -352,7 +401,7 @@ const ui = {
     if (openMatch && v.includes(' ')) {
       const q = (openMatch[1] || '').toLowerCase();
       matches = PROJECTS.filter((p) => p.name.toLowerCase().startsWith(q)).map(
-        (p) => ({ cmd: '/open ' + p.name, desc: p.tagline || '' })
+        (p) => ({ cmd: '/open ' + p.name, desc: '' })
       );
     } else if (themeMatch && v.includes(' ')) {
       const q = (themeMatch[1] || '').toLowerCase();
@@ -464,10 +513,22 @@ const ui = {
   },
   // The bio isn't part of the terminal's scrollback.
   landing() {
-    const paragraphs = ABOUT.split('\n\n').map(text => `<p>${escapeHtml(text)}</p>`).join('');
-    const links = ['/projects', '/travels'].map(cmd => `<a href="${cmd}" translate="no">${cmd}</a>`).join('<span aria-hidden="true">·</span>');
-    this.home.innerHTML = `<section class="home-intro" aria-label="About Charlie">${paragraphs}</section><section class="home-contact" aria-label="Contact">${HOME_CONTACT}</section><nav class="home-links" aria-label="Explore">${links}</nav>`;
+    const featured = PROJECTS.filter((p) => p.featured);
+    this.home.innerHTML =
+      `<section class="home-intro" aria-label="About Charlie">${renderAboutParagraphs()}</section>` +
+      `<section class="turn home-projects" aria-label="Featured projects">` +
+        `<div class="echo" translate="no"><span class="chev" aria-hidden="true">›</span> /projects</div>` +
+        `<div class="block">` +
+          `${renderProjectList(featured, { getWriteupHref: (n) => readerPath('project', n), className: 'proj-list-wrap' })}` +
+          `<div class="proj-more"><button type="button" class="proj-more-btn" data-expand-projects data-expanded="false">all projects</button></div>` +
+        `</div>` +
+      `</section>` +
+      `<section class="turn home-writing" aria-label="Writing">` +
+        `<div class="echo" translate="no"><span class="chev" aria-hidden="true">›</span> /writing</div>` +
+        `<div class="block">${renderWritingList(WRITING)}</div>` +
+      `</section>`;
     smartenTextNodes(this.home.querySelector('.home-intro'));
+    attachListNav([...this.home.querySelectorAll('.proj-row')]);
   },
   run(raw, source = 'typed') {
     const cmd = (raw || '').trim();
@@ -549,7 +610,7 @@ function moveActiveList(d) {
 function activateActiveList() {
   if (!_activeList) return false;
   const row = _activeList.rows[_activeList.idx];
-  const link = row?.querySelector('[data-open], [data-travels], [data-theme]');
+  const link = row?.querySelector('[data-toggle-project], [data-open], [data-travels], [data-theme]');
   if (link) link.click();
   return true;
 }
@@ -709,28 +770,6 @@ function renderMarkdown(body, { imageBase = null, imageAspect = null } = {}) {
   }
 }
 
-// Sidebar rows are key/value pairs; `.item` children stack on desktop and
-// flow inline on narrow screens (see the 720px rules in styles.css).
-function sidebarRow(label, items) {
-  const val = items.map((i) => `<span class="item">${i}</span>`).join('');
-  return `<div class="row"><div class="label">${label}</div><div class="val">${val}</div></div>`;
-}
-
-function renderSidebar(fm) {
-  const rows = [];
-  if (fm.shipped) rows.push(sidebarRow('shipped', [escapeHtml(fm.shipped)]));
-  if (Array.isArray(fm.stack) && fm.stack.length)
-    rows.push(sidebarRow('stack', fm.stack.map(escapeHtml)));
-  const link = (href, label) =>
-    `<a href="${escapeHtml(href)}" target="_blank" rel="noreferrer">${label}</a>`;
-  const links = [];
-  if (fm.live) links.push(link(fm.live, 'live'));
-  if (fm.repo) links.push(link(fm.repo, 'repo'));
-  if (fm.release) links.push(link(fm.release, 'release'));
-  if (links.length) rows.push(sidebarRow('links', links));
-  return rows.join('');
-}
-
 const _mdCache = new Map();
 async function loadProjectMd(name) {
   if (_mdCache.has(name)) return _mdCache.get(name);
@@ -749,7 +788,7 @@ let _readerSession = null;
 
 function updateReaderScrollDepth() {
   if (!_readerSession) return;
-  const scroller = document.getElementById('reader-body')?.parentElement;
+  const scroller = document.getElementById('reader');
   if (!scroller || !scroller.scrollHeight) return;
   const pct = ((scroller.scrollTop + scroller.clientHeight) / scroller.scrollHeight) * 100;
   if (pct > _readerSession.maxScrollPct) _readerSession.maxScrollPct = Math.min(100, pct);
@@ -791,7 +830,7 @@ function pushReaderState(name, kind, mode) {
 // sidebar HTML, render body HTML. The opener stays generic.
 //
 // Adapter shape: { kind, dataAttr, list(), loadEntry(name),
-//                  renderSidebar(name, data), renderBody(entry, data) }
+//                  renderBody(entry, data), afterRender?(name, data) }
 //
 // Two adapters live: projectReader, travelReader. Adding a third
 // (e.g. /blog) is a new adapter, not a new pipeline.
@@ -799,7 +838,7 @@ function pushReaderState(name, kind, mode) {
 const projectReader = {
   kind: 'project',
   dataAttr: 'data-open',
-  list: () => PROJECTS,
+  list: () => PROJECTS.filter((p) => p.writeup),
   async loadEntry(name) {
     const text = await loadProjectMd(name);
     const { fm, body } = parseFrontmatter(text);
@@ -809,15 +848,11 @@ const projectReader = {
     });
     return { fm, html };
   },
-  renderSidebar(_name, data) {
-    return renderSidebar(data.fm);
-  },
   renderBody(entry, data) {
     const title = `<h1 class="proj-title">${escapeHtml(data.fm.name || entry.name)}</h1>`;
-    const tagline = entry.tagline
-      ? `<div class="proj-tagline">${escapeHtml(entry.tagline)}</div>`
-      : '';
-    return title + tagline + data.html;
+    const links = renderProjectLinks(data.fm);
+    const headerTop = `<div class="proj-header-top">${title}${links ? `<div class="proj-header-links">${links}</div>` : ''}</div>`;
+    return headerTop + data.html;
   },
   // Wire each rendered figure to open in the photoviewer. Runs after the
   // reader-body innerHTML is set in openReader().
@@ -885,7 +920,6 @@ const travelReader = {
     _travelFmCache.set(name, fm);
     return { fm, html: renderMarkdown(body) };
   },
-  renderSidebar: renderTravelSidebar,
   renderBody(_entry, data) {
     return renderTravelBody(data.fm, data.html);
   },
@@ -915,8 +949,6 @@ async function openReader(adapter, name, { trigger, pointerOpen = false, history
     throw new Error('Entry not found');
   }
   const entry = list[idx];
-  const prev = list[(idx - 1 + list.length) % list.length];
-  const next = list[(idx + 1) % list.length];
 
   let data;
   try {
@@ -928,13 +960,11 @@ async function openReader(adapter, name, { trigger, pointerOpen = false, history
   }
   if (request !== readerRequest) return;
 
-  setOverlayTitle('reader-cmd', adapter.kind === 'project' ? 'projects' : 'travels', name);
-  document.getElementById('reader-count').textContent =
-    `${idx + 1} / ${list.length}`;
-  document.getElementById('reader-side').innerHTML = adapter.renderSidebar(
-    name,
-    data
-  );
+  const sectionName = adapter.kind === 'project' ? 'projects' : 'travels';
+  setOverlayTitle('reader-cmd', sectionName, name);
+  const closeBtn = document.getElementById('reader-close');
+  closeBtn.textContent = '← back';
+  closeBtn.setAttribute('aria-label', `back to ${sectionName}`);
   const bodyEl = document.getElementById('reader-body');
   bodyEl.innerHTML = adapter.renderBody(entry, data);
   smartenTextNodes(bodyEl);
@@ -942,18 +972,6 @@ async function openReader(adapter, name, { trigger, pointerOpen = false, history
   const title = bodyEl.firstElementChild;
   header.replaceChildren(title);
   if (bodyEl.firstElementChild?.classList.contains('proj-tagline')) header.append(bodyEl.firstElementChild);
-  for (const [selector, sibling, label, direction] of [
-    ['reader-prev', prev, `← ${prev.name}`, 'Previous'],
-    ['reader-next', next, `${next.name} →`, 'Next'],
-  ]) {
-    const link = document.getElementById(selector);
-    link.removeAttribute('data-open');
-    link.removeAttribute('data-travels');
-    link.setAttribute(adapter.dataAttr, sibling.name);
-    link.href = readerPath(adapter.kind, sibling.name);
-    link.textContent = label;
-    link.setAttribute('aria-label', `${direction}: ${sibling.name}`);
-  }
 
   if (_readerSession) finishReaderSession('sibling_nav');
   _currentReader = { adapter, name };
@@ -969,7 +987,7 @@ async function openReader(adapter, name, { trigger, pointerOpen = false, history
   }
   reader.hidden = false;
   document.body.style.overflow = 'hidden';
-  document.getElementById('reader-body').parentElement.scrollTop = 0;
+  reader.scrollTop = 0;
   _readerSession = { kind: adapter.kind, name, openedAt: performance.now(), maxScrollPct: 0 };
   updateReaderScrollDepth();
   trackContentOpen({
@@ -982,7 +1000,7 @@ async function openReader(adapter, name, { trigger, pointerOpen = false, history
   if (opening || !reader.contains(document.activeElement)) {
     document.getElementById('reader-close').focus({ preventScroll: true });
   }
-  document.getElementById('reader-status').textContent = `${name}, ${idx + 1} of ${list.length}.`;
+  document.getElementById('reader-status').textContent = `${name}.`;
   if (historyMode !== 'pop') pushReaderState(name, adapter.kind, historyMode);
 
   // Optional adapter hook for post-mount DOM work (e.g. attaching click
@@ -1003,14 +1021,6 @@ async function loadTravelMd(name) {
   return text;
 }
 
-function renderTravelSidebar(currentName) {
-  const item = (t) => {
-    const active = t.name === currentName ? ' active' : '';
-    return `<a class="item trav-item${active}" data-travels="${escapeHtml(t.name)}" href="/travels/${encodeURIComponent(t.name)}">${escapeHtml(t.name)}</a>`;
-  };
-  return `<div class="row"><div class="label">trips</div><div class="val">${TRAVELS.map(item).join('')}</div></div>`;
-}
-
 function renderTravelBody(fm, html) {
   const title = `<h1 class="proj-title">${escapeHtml(fm.name || '')}</h1>`;
   const subParts = [];
@@ -1023,27 +1033,6 @@ function renderTravelBody(fm, html) {
   const sub = subParts.length
     ? `<div class="proj-tagline">${subParts.join(' · ')}</div>`
     : '';
-
-  // Fixed fields: with / route. Hide empty rows.
-  const rows = [];
-  if (Array.isArray(fm.with) && fm.with.length) {
-    rows.push(`<dt>with</dt><dd>${fm.with.map(escapeHtml).join(', ')}</dd>`);
-  } else if (fm.with) {
-    rows.push(`<dt>with</dt><dd>${escapeHtml(fm.with)}</dd>`);
-  }
-  if (fm.route) {
-    // Split on arrow separators (→ / -> / –>) and wrap each segment in a
-    // nowrap span so multi-word place names like "nevado pisco" stay
-    // together; the route still wraps at arrow boundaries.
-    const segments = fm.route.split(/\s*(?:→|->|–>)\s*/);
-    const arrow = '<span class="trav-route-sep"> → </span>';
-    const route = segments
-      .map((s) => `<span class="trav-route-seg">${escapeHtml(s.trim())}</span>`)
-      .join(arrow);
-    rows.push(`<dt>route</dt><dd class="trav-route">${route}</dd>`);
-  }
-  if (fm.learned) rows.push(`<dt>learned</dt><dd>${escapeHtml(fm.learned)}</dd>`);
-  const dl = rows.length ? `<dl class="trav-fields">${rows.join('')}</dl>` : '';
 
   // Photos preview: inline horizontal-scroll strip of all photos, with a
   // dedicated CTA underneath that opens the full photoviewer. The strip lets
@@ -1067,7 +1056,7 @@ function renderTravelBody(fm, html) {
       </div>`
     : '';
 
-  return title + sub + html + dl + photoBtn;
+  return title + sub + html + photoBtn;
 }
 
 // Photos parsed from frontmatter `photos:` list entries shaped as either:
@@ -1105,16 +1094,6 @@ function normalizeTravelPhotos(raw, travelName) {
 // re-fetching. Keyed by travel name.
 const _travelFmCache = new Map();
 
-function navigateReader(delta) {
-  if (!_currentReader) return;
-  const { adapter, name } = _currentReader;
-  const list = adapter.list();
-  const idx = list.findIndex((e) => e.name === name);
-  if (idx < 0) return;
-  const target = list[(idx + delta + list.length) % list.length];
-  tryOpenReader(adapter, target.name, { entryMethod: 'prev_next' });
-}
-
 function closeReader({ fromHistory = false, closeMethod = 'button' } = {}) {
   ++readerRequest;
   const reader = document.getElementById('reader');
@@ -1149,7 +1128,7 @@ window.addEventListener('popstate', () => {
 });
 
 window.addEventListener('pagehide', () => finishReaderSession('pagehide'));
-document.getElementById('reader-body')?.parentElement?.addEventListener('scroll', updateReaderScrollDepth, { passive: true });
+document.getElementById('reader')?.addEventListener('scroll', updateReaderScrollDepth, { passive: true });
 
 const photoViewer = createPhotoViewer({
   root: document.getElementById('photoviewer'),
@@ -1221,9 +1200,8 @@ function stopReaderScroll(dir) {
   if (_readerScrollDir === dir) _readerScrollDir = 0;
 }
 function tickReaderScroll() {
-  const scroller = document.getElementById('reader-body')?.parentElement;
-  const reader = document.getElementById('reader');
-  if (!scroller || !reader || reader.hidden) {
+  const scroller = document.getElementById('reader');
+  if (!scroller || scroller.hidden) {
     _readerScrollRaf = null;
     _readerScrollDir = 0;
     _readerScrollVel = 0;
@@ -1267,21 +1245,11 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     closeReader({ closeMethod: 'escape' });
   }
-  if (e.key === 'ArrowLeft') {
-    e.preventDefault();
-    if (shouldThrottleArrowNav(e)) return;
-    navigateReader(-1);
-  }
-  if (e.key === 'ArrowRight') {
-    e.preventDefault();
-    if (shouldThrottleArrowNav(e)) return;
-    navigateReader(1);
-  }
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
     const dir = e.key === 'ArrowDown' ? 1 : -1;
     if (REDUCE_MOTION.matches) {
-      document.getElementById('reader-body').parentElement.scrollBy({ top: dir * 48, behavior: 'instant' });
+      document.getElementById('reader').scrollBy({ top: dir * 48, behavior: 'instant' });
     } else if (!e.repeat) {
       startReaderScroll(dir);
     }
@@ -1299,7 +1267,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === ' ' && e.target.closest('button')) return;
   if (e.key === 'PageDown' || e.key === 'PageUp' || e.key === ' ') {
     e.preventDefault();
-    const scroller = document.getElementById('reader-body')?.parentElement;
+    const scroller = document.getElementById('reader');
     if (!scroller) return;
     const dir = e.key === 'PageUp' || e.shiftKey ? -1 : 1;
     const factor = e.repeat ? 0.4 : 0.9;
@@ -1310,7 +1278,6 @@ document.addEventListener('keydown', (e) => {
   }
 });
 document.addEventListener('click', (e) => {
-  if (e.target.matches('#reader > .reader-backdrop')) closeReader({ closeMethod: 'backdrop' });
   if (e.target.id === 'reader-close' || e.target.closest?.('#reader-close')) {
     e.preventDefault();
     closeReader({ closeMethod: 'button' });
@@ -1364,13 +1331,12 @@ function beacon(params) {
 // (those need cmd+desc, not behavior). Keeping the two related but
 // separate: catalog vs. dispatch table.
 
+function renderAboutParagraphs() {
+  return ABOUT.split('\n\n').map((text) => `<p>${escapeHtml(text)}</p>`).join('');
+}
+
 function renderProjectsList(ui) {
-  const renderRow = (project) => terminalRow({
-    className: 'proj-row', label: project.name, href: readerPath('project', project.name), action: 'open', value: project.name, wholeRow: true,
-    before: project.status === 'wip' ? '<span class="warn">[wip]</span>' : '',
-    after: `<span class="row-description">${escapeHtml(project.tagline || '')}</span>`,
-  });
-  const wrap = ui.block(PROJECTS.map(renderRow).join(''));
+  const wrap = ui.block(renderProjectList(PROJECTS, { getWriteupHref: (n) => readerPath('project', n) }));
   attachListNav([...wrap.querySelectorAll('.proj-row')]);
   return `${PROJECTS.length} projects listed.`;
 }
@@ -1415,12 +1381,11 @@ const commandHandlers = {
       COMMANDS.map(
         (c) =>
           `<a class="key" data-run="${c.cmd}" href="${c.cmd}">${c.cmd}</a>${' '.repeat(width - c.cmd.length)}<span class="muted">${c.desc}</span>`
-      ).join('\n') +
-        `\n\n<span class="muted">keys: ↑↓ history · tab complete · esc cancel</span>`
+      ).join('\n')
     );
   },
   about(ui) {
-    ui.block(ABOUT);
+    ui.block(`<div class="home-intro">${renderAboutParagraphs()}</div>`);
     return 'About Charlie.';
   },
   contact(ui) {
@@ -1429,6 +1394,10 @@ const commandHandlers = {
   },
   projects(ui) {
     return renderProjectsList(ui);
+  },
+  writing(ui) {
+    ui.block(renderWritingList(WRITING));
+    return `${WRITING.length} posts listed.`;
   },
   travels(ui, args) {
     if (args.length === 0) {
@@ -1448,12 +1417,13 @@ const commandHandlers = {
     if (!p) {
       ui.block(
         `<span class="muted">usage:</span> <span class="key">/open &lt;project&gt;</span>\n` +
-          PROJECTS.map(
-            (x) =>
-              `  <span class="key">/open ${x.name}</span>  <span class="muted">${x.tagline || ''}</span>`
-          ).join('\n')
+          PROJECTS.map((x) => `  <span class="key">/open ${x.name}</span>`).join('\n')
       );
       return;
+    }
+    if (!p.writeup) {
+      ui.block(renderProjectInline(p, ''));
+      return `${p.name}.`;
     }
     tryOpenReader(projectReader, p.name, { entryMethod: 'command' });
   },
