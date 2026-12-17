@@ -43,7 +43,6 @@
 
   --gutter: 18px;    /* terminal surface horizontal padding */
   --measure: 680px;  /* terminal column width, ~80ch at 14px mono */
-  --terminal-inset: clamp(0px, 14vw, 220px);
   --prose: 68ch;     /* reader body text cap */
   --pane-pad: 32px;  /* reader + photoviewer inner gutter */
 
@@ -254,7 +253,7 @@ button {
 .main,
 .promptouter {
   max-width: calc(var(--measure) + 2 * var(--gutter));
-  margin-inline-start: var(--terminal-inset);
+  margin-inline: auto;
 }
 .home-intro { margin-block-start: var(--s2); text-wrap: pretty; }
 .block .home-intro { margin-block-start: 0; white-space: normal; }
