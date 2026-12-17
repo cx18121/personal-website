@@ -209,6 +209,7 @@ const ui = {
       'a, input, textarea, button, .autocomplete, [data-open], [data-toggle-project], [data-travels], .reader, .photoviewer';
     let pendingRefocus = false;
     document.body.addEventListener('mousedown', (e) => {
+      if (matchMedia('(pointer: coarse)').matches) return;
       if (e.button !== 0 || e.target.closest(passthrough)) return;
       pendingRefocus = true;
       if (document.activeElement === this.input) this.box.classList.add('selecting');
@@ -220,6 +221,11 @@ const ui = {
       if (e.target.closest?.(passthrough)) return;
       if (getSelection().isCollapsed) this.input.focus();
     });
+    document.addEventListener('touchstart', (e) => {
+      if (document.activeElement !== this.input) return;
+      if (e.target.closest?.('#promptbox, .autocomplete')) return;
+      this.input.blur();
+    }, { passive: true });
     document.body.addEventListener('click', (e) => {
       const expandBtn = e.target.closest('[data-expand-projects]');
       if (expandBtn) {
