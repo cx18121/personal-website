@@ -973,6 +973,7 @@ async function openReader(adapter, name, { trigger, pointerOpen = false, history
 
   const sectionName = adapter.kind === 'project' ? 'projects' : 'travels';
   setOverlayTitle('reader-cmd', sectionName, name);
+  document.title = `${name} — Charlie Xue`;
   const closeBtn = document.getElementById('reader-close');
   closeBtn.textContent = '← back';
   closeBtn.setAttribute('aria-label', `back to ${sectionName}`);
@@ -1114,6 +1115,7 @@ function closeReader({ fromHistory = false, closeMethod = 'button' } = {}) {
   reader.hidden = true;
   document.getElementById('scrollarea').inert = false;
   document.body.style.overflow = '';
+  document.title = 'Charlie Xue';
   _currentReader = null;
   const target = _readerReturnFocus?.isConnected && _readerReturnFocus !== document.body
     ? _readerReturnFocus : (ui.route.firstElementChild || ui.input);
