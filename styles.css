@@ -237,6 +237,9 @@ button {
 .main {
   padding: 0 var(--gutter);
 }
+#main:focus {
+  outline: none;
+}
 #route-output,
 #command-output {
   white-space: pre-wrap;
