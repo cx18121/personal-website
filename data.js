@@ -132,9 +132,8 @@ export const COMMANDS = [
   { cmd: '/projects', desc: 'some things I’ve built' },
   { cmd: '/writing', desc: 'posts and research notes' },
   { cmd: '/travels', desc: 'places I’ve visited' },
-  { cmd: '/about', desc: 'a bit about me' },
-  { cmd: '/contact', desc: 'where to reach me' },
   { cmd: '/theme', desc: 'change the color scheme' },
+  { cmd: '/clear', desc: 'clear terminal output' },
   { cmd: '/help', desc: 'list commands' },
 ];
 
