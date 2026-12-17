@@ -143,6 +143,15 @@ export const COMMANDS = [
 // signature color, chosen so the three rows in /theme read as different.
 export const THEMES = [
   {
+    name: 'tokyo-night',
+    bg: '#1a1b26',
+    fg: '#c0caf5',
+    accent: '#c0caf5',
+    dim: '#737aa2',
+    mute: '#414868',
+    red: '#f7768e',
+  },
+  {
     name: 'tokyo-night-day',
     bg: '#e1e2e7',
     fg: '#343b58',
@@ -151,15 +160,6 @@ export const THEMES = [
     mute: '#b4b5b9',
     red: '#f52a65',
     light: true,
-  },
-  {
-    name: 'tokyo-night',
-    bg: '#1a1b26',
-    fg: '#c0caf5',
-    accent: '#c0caf5',
-    dim: '#737aa2',
-    mute: '#414868',
-    red: '#f7768e',
   },
   {
     name: 'everforest',

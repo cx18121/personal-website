@@ -19,6 +19,9 @@ import {
   trackOutboundLink,
   trackPhotoOpen,
   trackPhotoView,
+  trackProjectExpand,
+  trackProjectsListToggle,
+  trackPromptAbandoned,
   trackThemeChange,
 } from './components/analytics.js';
 import {
@@ -173,7 +176,15 @@ const ui = {
         this.submitCommand(command, 'autocomplete');
       },
     });
+    let lastAbandonedDraft = '';
+    const recordAbandonedPrompt = (trigger) => {
+      const draft = this.input.value.trim();
+      if (!draft || draft === '/' || draft === lastAbandonedDraft) return;
+      lastAbandonedDraft = draft;
+      trackPromptAbandoned({ rawInput: draft, trigger });
+    };
     this.input.addEventListener('input', () => {
+      lastAbandonedDraft = '';
       // A long output leaves the prompt below the fold; typing brings the
       // whole box back. The browser alone only reveals the caret line, and
       // its instant scroll cuts a smooth one short, so match it.
@@ -187,7 +198,9 @@ const ui = {
     this.input.addEventListener('blur', () => {
       this.box.classList.remove('focused');
       this.suggestions.close();
+      recordAbandonedPrompt('blur');
     });
+    window.addEventListener('pagehide', () => recordAbandonedPrompt('pagehide'));
     // Clicking dead space returns focus to the prompt, but only after the
     // mouse is released with nothing selected, so drag-to-select on the
     // output still works. `selecting` holds the prompt's focused look
@@ -229,6 +242,7 @@ const ui = {
         }
         expandBtn.dataset.expanded = String(!expanded);
         expandBtn.textContent = expanded ? 'all projects' : 'show less';
+        trackProjectsListToggle({ expanded: !expanded, total: PROJECTS.length });
         attachListNav([...block.querySelectorAll('.proj-row')]);
         return;
       }
@@ -236,7 +250,18 @@ const ui = {
       if (projectToggle) {
         if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        toggleProjectItem(projectToggle.closest('.proj-item'));
+        const item = projectToggle.closest('.proj-item');
+        toggleProjectItem(item);
+        const nowOpen = item?.classList.contains('is-open');
+        const name = item?.dataset.project;
+        if (name) {
+          trackProjectExpand({
+            name,
+            expanded: Boolean(nowOpen),
+            location: item.closest('#home') ? 'home' : 'command_output',
+          });
+          if (nowOpen) beacon({ e: 'view', k: 'project', n: name });
+        }
         return;
       }
       const readerLink = e.target.closest('a[data-open], a[data-travels]');
@@ -294,7 +319,9 @@ const ui = {
       if (externalLink) {
         try {
           const parsed = new URL(externalLink.href, location.href);
-          if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.host !== location.host) {
+          const isExternal = (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.host !== location.host;
+          const isPdf = parsed.pathname.toLowerCase().endsWith('.pdf');
+          if (isExternal || isPdf) {
             const projItem = externalLink.closest('.proj-item');
             const linkLocation = externalLink.closest('.topline')
               ? 'header'

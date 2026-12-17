@@ -14,12 +14,12 @@
 /* Every rule below spends from these. Palette tokens are mutated by
    applyTheme(); the rest are fixed. Add a value here before using it. */
 :root {
-  --bg: #e1e2e7;
-  --accent: #343b58;
-  --fg: #343b58;
-  --dim: #6172b0;
-  --mute: #b4b5b9;
-  --red: #f52a65;
+  --bg: #1a1b26;
+  --accent: #c0caf5;
+  --fg: #c0caf5;
+  --dim: #737aa2;
+  --mute: #414868;
+  --red: #f7768e;
 
   --mono: 'Roboto Mono', 'SF Mono', Menlo, Consolas, monospace;
 

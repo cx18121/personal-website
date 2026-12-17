@@ -195,3 +195,25 @@ export function trackOutboundLink({ href, host, label, location: loc, contentKin
     content_name: contentName,
   });
 }
+
+export function trackProjectExpand({ name, expanded, location: loc }) {
+  capture('project_expanded', {
+    project_name: name,
+    expanded,
+    location: loc,
+  });
+}
+
+export function trackProjectsListToggle({ expanded, total }) {
+  capture('projects_list_toggled', {
+    expanded,
+    total_projects: total,
+  });
+}
+
+export function trackPromptAbandoned({ rawInput, trigger }) {
+  capture('prompt_abandoned', {
+    raw_input: rawInput,
+    trigger,
+  });
+}
