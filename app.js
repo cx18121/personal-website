@@ -5,7 +5,7 @@ import {
   renderProjectLinks,
   toggleProjectItem,
   renderWritingList,
-} from './components/terminal-list.js?v=2';
+} from './components/terminal-list.js';
 import { createCommandSuggestions } from './components/command-suggestions.js';
 import { createPhotoViewer, thumbSrcFor } from './components/photo-viewer.js';
 import { escapeHtml, setOverlayTitle } from './components/dom.js';
@@ -29,7 +29,7 @@ import {
   CONTACT,
   COMMANDS,
   THEMES,
-} from './data.js?v=3';
+} from './data.js';
 
 const REDUCE_MOTION = matchMedia('(prefers-reduced-motion: reduce)');
 // Scroll behavior for JS-driven scrolls; CSS scroll-behavior doesn't

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-scheme="light">
     <head>
         <meta charset="UTF-8" />
         <script
@@ -18,7 +18,7 @@
             name="viewport"
             content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
         />
-        <meta name="theme-color" content="#1a1b26" />
+        <meta name="theme-color" content="#e1e2e7" />
         <title>Charlie Xue</title>
         <meta
             name="description"
@@ -132,8 +132,8 @@
             try {
                 const saved = localStorage.getItem('theme');
                 const themes = {
+                    'tokyo-night': { bg: '#1a1b26', fg: '#c0caf5', accent: '#c0caf5', dim: '#737aa2', mute: '#414868', red: '#f7768e' },
                     'everforest': { bg: '#1e2326', fg: '#d3c6aa', accent: '#a7c080', dim: '#9da9a0', mute: '#414b50', red: '#e67e80' },
-                    'paper': { bg: '#ede9e0', fg: '#1f1e1c', accent: '#1f1e1c', dim: '#635e56', mute: '#cbc5b8', red: '#b53a2d', light: true },
                 };
                 const t = themes[saved];
                 if (t) {
@@ -144,16 +144,16 @@
                 }
             } catch {}
         </script>
-        <link rel="stylesheet" href="/styles.css?v=3" />
+        <link rel="stylesheet" href="/styles.css" />
 
         <!-- Fetch the landing dependencies in parallel with app.js. -->
-        <link rel="modulepreload" href="/data.js?v=3" />
+        <link rel="modulepreload" href="/data.js" />
         <link rel="modulepreload" href="/components/analytics.js" />
         <link rel="modulepreload" href="/components/command-suggestions.js" />
         <link rel="modulepreload" href="/components/dom.js" />
         <link rel="modulepreload" href="/components/photo-viewer.js" />
-        <link rel="modulepreload" href="/components/terminal-list.js?v=2" />
-        <script type="module" src="/app.js?v=3"></script>
+        <link rel="modulepreload" href="/components/terminal-list.js" />
+        <script type="module" src="/app.js"></script>
     </head>
     <body>
         <div class="scrollarea" id="scrollarea">
