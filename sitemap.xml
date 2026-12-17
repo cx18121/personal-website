@@ -6,8 +6,16 @@
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://charliexue.com/llms.txt</loc>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://charliexue.com/projects</loc>
     <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://charliexue.com/writing</loc>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://charliexue.com/travels</loc>

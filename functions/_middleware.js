@@ -7,6 +7,14 @@ import {
   signalRejectionReason,
 } from './visitor-classification.mjs';
 import { isPostHogProxyPath, proxyPostHog } from './posthog-proxy.mjs';
+import {
+  isKnownPageRoute,
+  llmsTxtResponse,
+  markdownPageResponse,
+  notFoundResponse,
+  wantsMarkdown,
+  withVaryAccept,
+} from './agent-responses.mjs';
 
 // Cloudflare Pages middleware. Runs on every request before the static
 // asset is served. Two independent streams:
@@ -67,9 +75,16 @@ export async function onRequest(context) {
     return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
   }
 
+  const isStaticAsset = SKIP_EXT.test(url.pathname);
+  const isReadMethod = request.method === 'GET' || request.method === 'HEAD';
+
+  if (isReadMethod && url.pathname === '/llms.txt') {
+    return llmsTxtResponse();
+  }
+
   if (
     request.method === 'GET' &&
-    !SKIP_EXT.test(url.pathname) &&
+    !isStaticAsset &&
     !BOT_UA.test(ua)
   ) {
     const visit = buildVisit(request, url, ua);
@@ -82,7 +97,27 @@ export async function onRequest(context) {
     }
   }
 
-  return next();
+  if (isReadMethod && !isStaticAsset) {
+    if (!isKnownPageRoute(url.pathname)) {
+      return notFoundResponse(url.pathname);
+    }
+    if (wantsMarkdown(request.headers.get('accept'))) {
+      return markdownPageResponse(url.pathname, request.url, env);
+    }
+    const response = await next();
+    return withVaryAccept(response);
+  }
+
+  const response = await next();
+  if (
+    isReadMethod &&
+    isStaticAsset &&
+    !url.pathname.toLowerCase().endsWith('.html') &&
+    (response.headers.get('content-type') || '').includes('text/html')
+  ) {
+    return notFoundResponse(url.pathname);
+  }
+  return response;
 }
 
 function buildVisit(request, url, ua, path = url.pathname) {
