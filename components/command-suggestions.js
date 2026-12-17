@@ -8,22 +8,25 @@ export function createCommandSuggestions({ root, input, anchor, scroller, onChoo
   function position() {
     if (!items.length) return;
     const style = getComputedStyle(root);
-    const inset = parseFloat(style.getPropertyValue('--ac-inset'));
-    const gap = parseFloat(style.getPropertyValue('--ac-gap'));
+    const gap = parseFloat(style.getPropertyValue('--ac-gap')) || 8;
     const rect = anchor.getBoundingClientRect();
-    const top = viewport?.offsetTop ?? 0;
-    const bottom = top + (viewport?.height ?? window.innerHeight);
+    const vpHeight = viewport?.height ?? window.innerHeight;
     const margin = 12;
-    root.style.left = `${rect.left + inset}px`;
-    root.style.width = `${rect.width - 2 * inset}px`;
     root.style.maxHeight = '';
     const content = root.scrollHeight;
     const row = root.firstElementChild?.offsetHeight || 34;
     const cap = items.length > 8 ? row * 8 + 8 : content;
-    const above = rect.top - top - margin - gap;
-    const below = bottom - rect.bottom - margin - gap;
-    const height = Math.max(0, Math.min(content, cap, Math.max(above, below)));
-    root.style.top = `${below >= above ? rect.bottom + gap : rect.top - gap - height}px`;
+    const above = Math.max(0, rect.top - margin - gap);
+    const below = Math.max(0, vpHeight - rect.bottom - margin - gap);
+    const openBelow = below >= content || below >= above;
+    const height = Math.max(0, Math.min(content, cap, openBelow ? below : above));
+    if (openBelow) {
+      root.style.top = `calc(100% - var(--s4) + ${gap}px)`;
+      root.style.bottom = '';
+    } else {
+      root.style.top = '';
+      root.style.bottom = `calc(100% - var(--s3) + ${gap}px)`;
+    }
     root.style.maxHeight = `${height}px`;
   }
 
