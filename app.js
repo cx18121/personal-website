@@ -80,28 +80,32 @@ function closestCommand(name) {
   return null;
 }
 
-function applyTheme(t) {
-  document.body.dataset.theme = t.name;
-  // Theme pickers remain live in scrollback, unlike change confirmations.
-  for (const row of document.querySelectorAll('.theme-row')) {
-    row.querySelector('.theme-active').hidden =
-      row.querySelector('[data-theme]').dataset.theme !== t.name;
+function applyTheme(t, { animate = true } = {}) {
+  const apply = () => {
+    document.body.dataset.theme = t.name;
+    const root = document.documentElement;
+    root.dataset.scheme = t.light ? 'light' : 'dark';
+    for (const row of document.querySelectorAll('.theme-row')) {
+      row.querySelector('.theme-active').hidden =
+        row.querySelector('[data-theme]').dataset.theme !== t.name;
+    }
+    const r = root.style;
+    r.setProperty('--bg', t.bg);
+    r.setProperty('--fg', t.fg);
+    r.setProperty('--accent', t.accent);
+    r.setProperty('--dim', t.dim);
+    r.setProperty('--mute', t.mute);
+    r.setProperty('--red', t.red);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.bg);
+    try {
+      localStorage.setItem('theme', t.name);
+    } catch {}
+  };
+  if (animate && !REDUCE_MOTION.matches && typeof document.startViewTransition === 'function') {
+    document.startViewTransition(apply);
+  } else {
+    apply();
   }
-  const root = document.documentElement;
-  root.classList.add('switching-theme');
-  const r = root.style;
-  r.setProperty('--bg', t.bg);
-  r.setProperty('--fg', t.fg);
-  r.setProperty('--accent', t.accent);
-  r.setProperty('--dim', t.dim);
-  r.setProperty('--mute', t.mute);
-  r.setProperty('--red', t.red);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.bg);
-  void getComputedStyle(root).backgroundColor;
-  root.classList.remove('switching-theme');
-  try {
-    localStorage.setItem('theme', t.name);
-  } catch {}
 }
 
 // Path-based routing. The site has shareable URLs like /projects,
@@ -142,7 +146,7 @@ function readerPath(kind, name) {
 (function restoreTheme() {
   try {
     const t = THEMES.find((x) => x.name === localStorage.getItem('theme'));
-    if (t) applyTheme(t);
+    if (t) applyTheme(t, { animate: false });
   } catch {}
 })();
 
@@ -343,6 +347,7 @@ const ui = {
       this.landing();
       if (!matchMedia('(pointer: coarse)').matches) this.input.focus({ preventScroll: true });
     }
+    document.documentElement.dataset.ready = '';
     // Tab-away blurs the input; nothing refocuses on return, so all the
     // keydown handlers (incl. list nav) silently die. Reclaim focus on
     // window-focus and visibility-restore. Coarse-pointer devices opt out
@@ -1344,7 +1349,7 @@ function renderProjectsList(ui) {
 function renderThemeList(ui) {
   const current = document.body.dataset.theme || THEMES[0].name;
   const rows = THEMES.map((theme) => {
-    const swatches = [theme.bg, theme.fg, theme.accent]
+    const swatches = [theme.bg, theme.dim, theme.fg]
       .map(color => `<span class="theme-swatch" style="background:${color}"></span>`).join('');
     return terminalRow({
       className: 'theme-row', label: theme.name, action: 'theme', value: theme.name,

@@ -76,6 +76,22 @@ html {
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
 }
+:root[data-scheme="light"] {
+  color-scheme: light;
+  --hi: color-mix(in oklab, var(--fg) 6%, transparent);
+  --well: color-mix(in oklab, var(--bg) 92%, black);
+  --img-edge: 0 0 0 1px oklch(0 0 0 / 0.1);
+  --raised: color-mix(in oklab, var(--bg) 96%, white);
+  --popup-shadow:
+    0 0 0 1px oklch(0 0 0 / 0.08),
+    0 var(--s2) var(--s6) oklch(0 0 0 / 0.12);
+}
+:root[data-scheme="light"] .top-avatar {
+  filter: none;
+}
+:root[data-scheme="light"] .reader-body figure.full-bleed img {
+  filter: none;
+}
 html,
 body {
   margin: 0;
@@ -89,6 +105,25 @@ body {
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-timing-function: ease;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  animation-name: none;
+}
+::view-transition-new(root) {
+  animation-name: theme-fade-in;
+}
+@keyframes theme-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+:root:not([data-ready]) .promptouter {
+  visibility: hidden;
 }
 ::selection {
   background: color-mix(in oklab, var(--accent) 30%, transparent);
@@ -150,9 +185,27 @@ button {
   padding: var(--s2) var(--gutter) var(--s3);
 }
 .top-avatar-link {
+  position: relative;
+  display: block;
   padding: 0;
+  border-radius: var(--r-md);
+  overflow: hidden;
   text-decoration: none;
   flex-shrink: 0;
+}
+.top-avatar-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 44%, transparent 48%, rgba(0, 0, 0, 0.28) 100%);
+  box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.22);
+  transition: opacity var(--t-fast) ease;
+}
+:root[data-scheme="light"] .top-avatar-link::after {
+  background: radial-gradient(circle at 50% 44%, transparent 58%, rgba(0, 0, 0, 0.08) 100%);
+  box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.12);
 }
 .top-meta {
   display: flex;
@@ -201,14 +254,16 @@ button {
   border-radius: var(--r-md);
   object-fit: cover;
   object-position: center;
-  box-shadow: var(--img-edge);
-  filter: brightness(0.94);
-  transition: filter var(--t-fast) ease-out;
+  filter: brightness(0.94) contrast(1.03);
+  transition: filter var(--t-fast) ease;
   display: block;
 }
 @media (hover: hover) and (pointer: fine) {
   .top-avatar-link:hover .top-avatar {
-    filter: brightness(1);
+    filter: brightness(1) contrast(1);
+  }
+  .top-avatar-link:hover::after {
+    opacity: 0.65;
   }
 }
 
@@ -511,11 +566,11 @@ button {
   align-items: center;
 }
 .theme-swatch {
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   display: inline-block;
-  box-shadow: var(--img-edge);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--fg) 26%, transparent);
 }
 
 .travel-row .row-meta { white-space: nowrap; }
@@ -1120,10 +1175,6 @@ button {
   clip-path: inset(50%);
 }
 .skip-link:focus { clip-path: none; }
-:root.switching-theme,
-:root.switching-theme *,
-:root.switching-theme *::before,
-:root.switching-theme *::after { transition: none !important; }
 a:focus-visible,
 button:focus-visible {
   outline: 2px solid var(--accent);
