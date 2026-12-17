@@ -465,6 +465,7 @@ const ui = {
   submitCommand(value, source = 'typed') {
     this.input.value = '';
     this.suggestions.close();
+    if (matchMedia('(pointer: coarse)').matches) this.input.blur();
     this.run(value, source);
   },
   onKey(e) {

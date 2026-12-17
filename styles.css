@@ -1215,7 +1215,7 @@ button:focus-visible {
     padding-bottom: 10px;
   }
   /* Touch: grow inline-link hit boxes toward 44px without moving text. */
-  .row-link:not(.row-full-link) {
+  .row-link:not(.row-full-link, .proj-row-btn) {
     display: inline-block;
     padding: var(--s2) 6px;
     margin: calc(-1 * var(--s2)) -6px;
@@ -1244,6 +1244,9 @@ button:focus-visible {
     border-radius: var(--r-md);
   }
   .reader-titlebar {
+    padding: var(--s2) var(--gutter);
+  }
+  .photoviewer .reader-titlebar {
     padding: var(--s2) var(--pane-pad);
   }
   .photoviewer .reader-close {
