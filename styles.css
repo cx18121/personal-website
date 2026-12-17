@@ -147,8 +147,10 @@ a {
 button {
   touch-action: manipulation;
 }
-/* Glyph buttons are controls, not content. */
+/* Glyph and action buttons are controls, not content. */
 .reader-close,
+.proj-row-btn,
+.proj-more-btn,
 .photoviewer-arrow,
 .photoviewer-thumb,
 .trav-photos-thumb,
@@ -448,6 +450,9 @@ button {
 }
 .proj-item.is-open .proj-row-btn .row-name {
   text-decoration-color: currentColor;
+}
+.proj-row-btn:active {
+  background: var(--hi);
 }
 @media (hover: hover) and (pointer: fine) {
   .proj-row:hover {
@@ -944,6 +949,8 @@ button {
   display: flex;
   gap: var(--s2);
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
   padding: 2px 0 var(--s2);
   scrollbar-width: none;
   /* right-edge fade hints at more photos past the visible strip. */
@@ -961,6 +968,7 @@ button {
   border-radius: var(--r-sm);
   box-shadow: var(--img-edge);
   flex: 0 0 auto;
+  scroll-snap-align: start;
   overflow: hidden;
   cursor: zoom-in;
 }
@@ -1162,6 +1170,20 @@ button:focus-visible {
   .reader[data-pointer-open]:not([hidden]) {
     transition: opacity 150ms ease !important;
     @starting-style { opacity: 0; }
+  }
+}
+
+/* ── touch devices (capability-gated, not width-gated) ─────────── */
+@media (pointer: coarse) {
+  .promptbox input {
+    font-size: 16px;
+  }
+  .top-links a,
+  .top-links .copy,
+  .proj-inline-actions a,
+  .proj-header-links a {
+    padding-block: var(--s2);
+    margin-block: calc(-1 * var(--s2));
   }
 }
 
