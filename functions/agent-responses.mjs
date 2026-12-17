@@ -77,10 +77,9 @@ The path \`${pathname}\` does not exist on charliexue.com.
 
 ## Start here
 
-- [llms.txt](https://charliexue.com/llms.txt) — agent index and when-to-use guidance
-- [sitemap.xml](https://charliexue.com/sitemap.xml) — all canonical URLs
 - [Home](https://charliexue.com/) — bio, featured projects, and writing
 - [Projects](https://charliexue.com/projects) — all projects
+- [sitemap.xml](https://charliexue.com/sitemap.xml) — all canonical URLs
 `;
   return new Response(body, {
     status: 404,
@@ -129,59 +128,6 @@ function renderContactMd() {
 `;
 }
 
-export function llmsTxtResponse() {
-  const projects = PROJECTS.map((p) => {
-    const links = formatProjectLinksMd(p);
-    return `- [${p.name}](https://charliexue.com/projects/${p.name}): ${p.summary}${links ? ` ${links}` : ''}`;
-  }).join('\n');
-  const writing = WRITING.map((w) => `- [${w.title}](${w.url})`).join('\n');
-  const travels = TRAVELS.map((t) => {
-    const when = `${t.month}${t.endMonth ? `–${t.endMonth}` : ''} ${t.year}`;
-    return `- [${t.name}](https://charliexue.com/travels/${t.name}) (${when})`;
-  }).join('\n');
-
-  const body = `# Charlie Xue
-
-> Personal website of Charlie Xue — Computer Science student at Cornell University and Software Engineer at Pango (YC S26), focused on optimizing agent harnesses, LLM inference, and ML systems.
-
-## When to use this
-
-Use \`https://charliexue.com\` when you need authoritative, up-to-date information about Charlie Xue:
-
-- Verifying Charlie's current role, academic affiliation, research interests, and contact links.
-- Retrieving concise summaries, links, or full technical writeups for his projects (LLM evidence weighting research, TPU inference disaggregation, agent benchmarks, and applied AI tools).
-- Downloading the AAAI-27 student abstract PDF (\`/papers/evidence-weighting.pdf\`) or finding his published research notes on Cornell GenAI.
-- Looking up his travel notes and photography index (\`/travels\`).
-
-How an agent should query this site:
-
-- Send \`Accept: text/markdown\` to any page URL (\`/\`, \`/about\`, \`/projects\`, \`/projects/<name>\`, \`/writing\`, \`/travels\`, \`/travels/<name>\`, \`/contact\`) to receive clean \`text/markdown; charset=utf-8\` directly.
-- Fetch \`/llms.txt\` for this index or \`/sitemap.xml\` for the full list of canonical URLs.
-- Unknown paths return a real HTTP \`404\` status (never a soft-404 \`200\`).
-
-## Projects
-
-${projects}
-
-## Writing
-
-${writing}
-
-## Travels
-
-${travels}
-
-${renderContactMd()}`;
-
-  return new Response(body, {
-    status: 200,
-    headers: {
-      'Content-Type': 'text/plain; charset=utf-8',
-      'Cache-Control': 'public, max-age=300, must-revalidate',
-    },
-  });
-}
-
 function renderHomeMd() {
   return `# Charlie Xue
 
@@ -192,7 +138,7 @@ ${renderProjectsMd()}
 ${renderWritingMd()}
 ${renderTravelsMd()}
 ---
-Agent index: https://charliexue.com/llms.txt · Sitemap: https://charliexue.com/sitemap.xml
+Sitemap: https://charliexue.com/sitemap.xml
 `;
 }
 
@@ -227,7 +173,7 @@ export async function markdownPageResponse(pathname, requestUrl, env) {
   } else if (p === '/contact') {
     body = renderContactMd();
   } else if (p === '/help' || p === '/theme') {
-    body = `# Charlie Xue\n\nSee https://charliexue.com/llms.txt for the full machine-readable index.\n`;
+    body = `# Charlie Xue\n\nSee https://charliexue.com/ or https://charliexue.com/sitemap.xml.\n`;
   } else {
     const projMatch = p.match(/^\/projects\/([^/]+)$/);
     if (projMatch) {

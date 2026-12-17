@@ -9,7 +9,6 @@ import {
 import { isPostHogProxyPath, proxyPostHog } from './posthog-proxy.mjs';
 import {
   isKnownPageRoute,
-  llmsTxtResponse,
   markdownPageResponse,
   notFoundResponse,
   wantsMarkdown,
@@ -77,10 +76,6 @@ export async function onRequest(context) {
 
   const isStaticAsset = SKIP_EXT.test(url.pathname);
   const isReadMethod = request.method === 'GET' || request.method === 'HEAD';
-
-  if (isReadMethod && url.pathname === '/llms.txt') {
-    return llmsTxtResponse();
-  }
 
   if (
     request.method === 'GET' &&
