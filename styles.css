@@ -181,12 +181,6 @@ button {
   gap: var(--s4);
   padding: var(--s2) var(--gutter) var(--s3);
 }
-.top-avatar-link {
-  display: block;
-  padding: 0;
-  text-decoration: none;
-  flex-shrink: 0;
-}
 .top-meta {
   display: flex;
   flex-direction: column;
@@ -235,6 +229,7 @@ button {
   object-fit: cover;
   object-position: center;
   filter: grayscale(100%) contrast(1.06);
+  flex-shrink: 0;
   display: block;
 }
 
