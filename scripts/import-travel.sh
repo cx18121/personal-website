@@ -151,19 +151,19 @@ log "converting to WebP…"
 # Travel photos are gitignored and served from media.charliexue.com via the
 # `personal-website` R2 bucket. We push originals to `travels/<name>/<n>.webp`
 # and thumbs to `travels/<name>/thumbs/<n>.webp`, mirroring local layout.
-if command -v wrangler >/dev/null 2>&1; then
+if command -v cf >/dev/null 2>&1; then
   log "uploading to R2 (bucket: personal-website)…"
   ( cd "$DEST" && for f in *.webp thumbs/*.webp; do
       [[ -e "$f" ]] || continue
-      wrangler r2 object put "personal-website/travels/${NAME}/${f}" \
-        --file "$f" --remote >/dev/null 2>&1 \
+      cf r2 objects put "travels/${NAME}/${f}" \
+        --bucket-name personal-website --file "$f" --content-type image/webp >/dev/null 2>&1 \
         && printf "." || printf "x"
     done )
   echo
   log "R2 upload complete."
 else
-  log "WARNING: wrangler not installed — skipping R2 upload."
-  log "  install: npm install -g wrangler && wrangler login"
+  log "WARNING: cf not installed — skipping R2 upload."
+  log "  install: npm install -g cf@latest && cf auth login"
   log "  then re-upload manually."
 fi
 

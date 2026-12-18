@@ -5,13 +5,13 @@ CONTEXT.md
 # repo. Originals + thumbs are uploaded by scripts/import-travel.sh.
 images/travels/
 
-# Local cache from `wrangler` (Cloudflare R2 CLI).
-.wrangler/
+# Local cache from Cloudflare CLI.
+.cloudflare/
 .playwright-mcp/
 .DS_Store
 *.swp
 
-# Local dev secrets for `wrangler pages dev` — never commit.
+# Local dev secrets — never commit.
 .dev.vars
 .env
 

@@ -29,7 +29,7 @@ import {
 //
 // All writes go through waitUntil so they never block the response.
 //
-// Bindings (see wrangler.toml):
+// Bindings (configured on the `personal-website` Pages project):
 //   VISITOR_LOG                 D1 database (tables `visits`, `sessions`)
 //   DISCORD_WEBHOOK_URL         secret — firehose text channel
 //   DISCORD_SIGNAL_WEBHOOK_URL  secret — signal text channel (optional)
